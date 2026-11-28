@@ -1,6 +1,6 @@
 export default function (express, bodyParser, createReadStream, crypto, http) {
     const app = express();
-    
+    app.enable('strict routing');
 
     app.use((req, res, next) => {
         res.setHeader("Access-Control-Allow-Origin", "*");
