@@ -1,14 +1,23 @@
 
 export default function appSrc(express, bodyParser, createReadStream, crypto, http) {
     const app = express();
-
+    app.disable('etag');
+    
     app.use((req, res, next) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS,DELETE');
-        res.setHeader('Access-Control-Allow-Headers', '*');
+        res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] || 'Content-Type,Accept');
         res.setHeader('Content-Type', 'text/plain; charset=UTF-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    
+        delete req.headers['if-none-match'];
+        delete req.headers['if-modified-since'];
+    
         next();
     });
+
 
     app.use(bodyParser.urlencoded({ extended: true }));
     app.use(bodyParser.json());
