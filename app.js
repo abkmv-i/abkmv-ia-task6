@@ -1,18 +1,16 @@
 
-export default function (express, bodyParser, createReadStream, crypto, http) {
+export default function appSrc(express, bodyParser, createReadStream, crypto, http) {
     const app = express();
-
-    app.enable('strict routing');
 
     app.use((req, res, next) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS,DELETE');
-        res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] || 'Content-Type,Accept');
-        res.type('text/plain');
+        res.setHeader('Access-Control-Allow-Headers', '*');
+        res.setHeader('Content-Type', 'text/plain; charset=UTF-8');
         next();
     });
 
-    app.use(bodyParser.urlencoded({ extended: false }));
+    app.use(bodyParser.urlencoded({ extended: true }));
     app.use(bodyParser.json());
 
     app.get('/login/', (req, res) => {
@@ -24,45 +22,64 @@ export default function (express, bodyParser, createReadStream, crypto, http) {
     });
 
     app.get('/sha1/:input/', (req, res) => {
-        res.send(crypto.createHash('sha1').update(req.params.input).digest('hex'));
+        res.send(
+            crypto.createHash('sha1')
+                .update(req.params.input)
+                .digest('hex')
+        );
     });
 
-    const requestHandler = (req, res) => {
-        const addr = req.query.addr || (req.body && req.body.addr);
-
+    function getResource(addr, res) {
         let url;
 
         try {
             url = new URL(addr);
-
-            if (url.protocol !== 'http:' ||
-                url.hostname !== 'node-server.online' ||
-                url.port || url.username || url.password) {
-                return res.status(400).send('Invalid address');
-            }
         } catch {
             return res.status(400).send('Invalid address');
         }
 
+        if (url.protocol !== 'http:' ||
+            url.hostname !== 'node-server.online' ||
+            url.port || url.username || url.password) {
+            return res.status(400).send('Invalid address');
+        }
+
         const request = http.get(addr, response => {
-            let data = '';
+            let result = '';
 
             response.on('data', chunk => {
-                data += chunk;
+                result += chunk;
+                if (result.length > 1000000) {
+                    response.destroy();
+                    if (!res.headersSent) {
+                        res.status(502).send('Response too large');
+                    }
+                }
             });
 
             response.on('end', () => {
-                res.send(data);
+                if (!res.headersSent) {
+                    res.send(result);
+                }
             });
         });
 
-        request.on('error', () => {
-            res.status(502).send('Request error');
-        });
-    };
+        if (request) {
+            request.on('error', () => {
+                if (!res.headersSent) {
+                    res.status(502).send('Request error');
+                }
+            });
+        }
+    }
 
-    app.get('/req/', requestHandler);
-    app.post('/req/', requestHandler);
+    app.get('/req/', (req, res) => {
+        getResource(req.query.addr, res);
+    });
+
+    app.post('/req/', (req, res) => {
+        getResource(req.body.addr, res);
+    });
 
     app.all('*', (req, res) => {
         res.send('abkmv_ia');
