@@ -1,19 +1,20 @@
 export default function (express, bodyParser, createReadStream, crypto, http) {
     const app = express();
     
+
     app.use((req, res, next) => {
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,OPTIONS,DELETE");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Accept,x-test,ngrok-skip-browser-warning,Access-Control-Allow-Headers");
-        res.setHeader("Access-Control-Max-Age", "86400");
+        res.setHeader(
+            "Access-Control-Allow-Headers",
+            req.headers["access-control-request-headers"] ||
+            "Content-Type,Accept,x-test"
+        );
+    
         res.type("text/plain");
-    
-        if (req.method === "OPTIONS") {
-            return res.status(204).end();
-        }
-    
         next();
     });
+
 
     app.use(bodyParser.urlencoded({ extended: false }));
     app.use(bodyParser.json());
